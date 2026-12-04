@@ -1,6 +1,8 @@
 from langchain.chat_models import init_chat_model
 from src.tools.source_validator import validate_search_results
 from src.tools.web_search import web_search
+from src.tools.relevance_filter import filter_relevant_results
+from src.tools.source_credibility import assess_source_credibility
 import os
 from dotenv import load_dotenv
 load_dotenv()
@@ -34,6 +36,14 @@ def researcher_node(state):
         )
         
         print(f"Validated search results:{len(search_results)}")
+        
+        search_results = filter_relevant_results(
+            task,
+            search_results
+        )
+        
+        print(f"Relevant results: {len(search_results)}")
+        
         if not search_results:
             findings.append(
                 f"Task:{task}\n No search results were found"
@@ -46,18 +56,30 @@ def researcher_node(state):
             
             source_id = f"S{len(sources) + 1}"
             
+            credibility = assess_source_credibility(item["url"])
             
             sources.append({
                 "id":source_id,
                 "title":item["title"],
-                "url":item["url"]
+                "url":item["url"],
+                "similarity_score": item.get("similarity_score", 0.0),
+                "credibility_score": credibility["score"],
+                "credibility_level": credibility["level"],
+                "credibility_reason": credibility["reason"]
             })
-            
+            print(
+            f"Source: {item['title']} | "
+            f"Credibility: {credibility['level']} | "
+            f"Score: {credibility['score']}"
+)
             context += f"""
             Source ID: {source_id},
             Title:{item["title"]},
             URL:{item["url"]},
-            Content:{item["content"]}
+            Similarity Score: {item.get("similarity_score", 0.0):.4f}
+            Credibility: {credibility["level"]}
+            Credibility Reason: {credibility["reason"]}
+            Content: {item["content"]}
             """
             
         prompt = f"""
