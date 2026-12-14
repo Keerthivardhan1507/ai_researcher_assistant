@@ -19,6 +19,9 @@ llm = init_chat_model(
 
 def researcher_node(state):
     research_tasks = state["plan"] 
+    use_pdfs = state.get("use_pdfs", False)
+    if use_pdfs:
+        from src.tools.document_search import document_search
     
     findings = []
     sources = []
@@ -43,20 +46,32 @@ def researcher_node(state):
         )
         
         print(f"Relevant results: {len(search_results)}")
+
+        if use_pdfs:
+            search_results.extend(document_search(task))
         
         if not search_results:
             findings.append(
-                f"Task:{task}\n No search results were found"
+                f"Task: {task}\nNo relevant evidence was found."
             )
             continue
         
         context = ""
         
-        for index,item in enumerate(search_results,start = 1):
+        for item in search_results:
             
             source_id = f"S{len(sources) + 1}"
             
-            credibility = assess_source_credibility(item["url"])
+            if item["url"] is None:
+                credibility = {
+                    "score": None,
+                    "level": "unrated",
+                    "reason": "Local PDF passage",
+                }
+                location = {"filename": item["filename"], "page": item["page"]}
+            else:
+                credibility = assess_source_credibility(item["url"])
+                location = {}
             
             sources.append({
                 "id":source_id,
@@ -65,7 +80,8 @@ def researcher_node(state):
                 "similarity_score": item.get("similarity_score", 0.0),
                 "credibility_score": credibility["score"],
                 "credibility_level": credibility["level"],
-                "credibility_reason": credibility["reason"]
+                "credibility_reason": credibility["reason"],
+                **location,
             })
             print(
             f"Source: {item['title']} | "
@@ -75,7 +91,7 @@ def researcher_node(state):
             context += f"""
             Source ID: {source_id},
             Title:{item["title"]},
-            URL:{item["url"]},
+            Location: {item["url"] or item["title"]},
             Similarity Score: {item.get("similarity_score", 0.0):.4f}
             Credibility: {credibility["level"]}
             Credibility Reason: {credibility["reason"]}
@@ -86,7 +102,7 @@ def researcher_node(state):
     you are an expert ai reasearcher.
     Research task: {task}
     
-    Retrived web information:{context}
+    Retrieved evidence: {context}
     
     Instructions:
         1. Summarize the relevant information.

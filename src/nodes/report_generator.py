@@ -17,28 +17,21 @@ def report_generator_node(state):
     sources = state["sources"]
     
     
-    limit_findings = [
-        finding[:400] for finding in findings[:3]
-    ]
-    # Limit source references
-    limited_sources = [
+    source_references = [
         {
             "id": source["id"],
-            "title": source["title"][:100],
-            "url": source["url"]
+            "title": source["title"],
+            "location": source["url"] or source["title"],
         }
-        for source in sources[:3]
+        for source in sources
     ]
-    
-    for finding in findings:
-        limit_findings.append(finding)
         
     
     prompt = f"""
     you are a professional research report writer.
     Research Question: {question}
-    Research Findings: {limit_findings}
-    Available sources :{limited_sources}
+    Research Findings: {findings}
+    Available sources: {source_references}
     Create a concise research report containing:
     
     1. Introduction
@@ -48,13 +41,15 @@ def report_generator_node(state):
     5. Conclusion
 
     Use clear headings and professional language.
+    Cite supporting source IDs inline. After the conclusion, list cited sources
+    with their URLs or PDF filenames and page numbers.
     Do not invent facts or citations.
     """
     
-    print("Number of findings:", len(limit_findings))
+    print("Number of findings:", len(findings))
     print("Total finding characters:",
-      sum(len(x) for x in limit_findings))
-    print("Number of sources:", len(limited_sources))
+      sum(len(x) for x in findings))
+    print("Number of sources:", len(source_references))
     
     response = llm.invoke(prompt)
     return {"final_report": response.content}
