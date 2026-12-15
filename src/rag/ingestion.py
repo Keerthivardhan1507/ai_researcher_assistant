@@ -1,5 +1,4 @@
 from pathlib import Path
-from src.tools.embedding_model import generate_embeddings
 from pypdf import PdfReader
 import chromadb
 
@@ -41,9 +40,14 @@ def chunk_pages(
     pages:list[dict],
     chunk_size :int = 150,
     chunk_overlap :int = 30,
-):
+) -> list[dict]:
     """Split each page into overlapping word chunks with deterministic IDs."""
-    if chunk_overlap > chunk_size:
+    if chunk_size <= 0:
+        raise ValueError("Chunk size must be a positive integer")
+    if chunk_overlap < 0:
+        raise ValueError("Chunk overlap cannot be negative")
+
+    if chunk_overlap >= chunk_size:
         raise ValueError("Chunk size must be greater than the chunk overlap")
     chunks = []
     step = chunk_size - chunk_overlap
@@ -53,20 +57,24 @@ def chunk_pages(
         if not words:
             continue
         for chunk_idx,start in enumerate(range(0,len(words),step)):
-            chunk_words = words[start:start + chunk_size]
+            end = start + chunk_size
+            chunk_words = words[start:end]
             chunk_text = " ".join(chunk_words)
             
             chunks.append({
-                "id": f"{page['source']}_p{page['page']}_c{chunk_idx}",
+                "id": (f"{page['source']}_p{page['page']}_c{chunk_idx}"),
                 "content": chunk_text,
                 "metadata": {
                     "source": page["source"],
                     "page": page["page"],
                     "chunk_index": chunk_idx,
+                    "word_count":len(chunk_words),
+                    "start_word":start,
+                    "end_word":min(end,len(words))
                 },
             })
             
-            if start + chunk_size >= len(words):
+            if end >= len(words):
                 break
     return chunks
 
@@ -93,6 +101,8 @@ def ingest_pdfs(
     metadatas = [chunk["metadata"] for chunk in chunks]
     
     
+    from src.tools.embedding_model import generate_embeddings
+
     embeddings = generate_embeddings(documents).tolist()
     
     collection = get_chroma_collection(
@@ -113,4 +123,3 @@ def ingest_pdfs(
         "persist_dir":persist_dir,
         "collection_name":collection_name
     }
-        

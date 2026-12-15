@@ -20,7 +20,34 @@ def main():
         action="store_true",
         help="Search previously indexed PDFs alongside web sources.",
     )
+    inspection = parser.add_mutually_exclusive_group()
+    inspection.add_argument(
+        "--db-status", action="store_true", help="Display ChromaDB statistics."
+    )
+    inspection.add_argument(
+        "--list-docs", action="store_true", help="List indexed PDF documents."
+    )
+    inspection.add_argument(
+        "--inspect-chunks", nargs="?", const="", metavar="FILENAME",
+        help="Show up to five stored chunks, optionally filtered by filename.",
+    )
     args = parser.parse_args()
+
+    if args.db_status or args.list_docs or args.inspect_chunks is not None:
+        if args.pdf or args.use_pdfs:
+            parser.error("Run database inspection separately from PDF research.")
+
+        import json
+        from src.rag.database_manager import get_database_stats, inspect_chunks, list_documents
+
+        if args.db_status:
+            result = get_database_stats()
+        elif args.list_docs:
+            result = list_documents()
+        else:
+            result = inspect_chunks(args.inspect_chunks or None)
+        print(json.dumps(result, indent=4))
+        return
 
     if args.pdf:
         from src.rag.ingestion import ingest_pdfs
