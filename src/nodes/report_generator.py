@@ -15,6 +15,8 @@ def report_generator_node(state):
     question = state["question"]
     findings  = state["findings"]
     sources = state["sources"]
+    if not sources:
+        return {"final_report": "No relevant evidence was found in the selected sources."}
     
     
     source_references = [

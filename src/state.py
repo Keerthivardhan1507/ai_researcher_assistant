@@ -1,4 +1,6 @@
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
+
+ResearchMode = Literal["web", "pdf", "hybrid", "adaptive"]
 
 class Source(TypedDict):
     id:str
@@ -17,4 +19,5 @@ class ResearchState(TypedDict):
     findings:list[str]
     sources: list[Source]
     final_report:str
+    mode: NotRequired[ResearchMode]
     use_pdfs: NotRequired[bool]

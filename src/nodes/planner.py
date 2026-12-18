@@ -1,9 +1,8 @@
-from typing import TypedDict
+
 from langchain.chat_models import init_chat_model
 import os
 from dotenv import load_dotenv
 import re
-import json
 load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")

@@ -1,4 +1,7 @@
 import argparse
+from typing import get_args
+
+from src.state import ResearchMode
 
 
 def main():
@@ -20,6 +23,11 @@ def main():
         action="store_true",
         help="Search previously indexed PDFs alongside web sources.",
     )
+    parser.add_argument(
+        "--mode", choices=get_args(ResearchMode),
+        help="Choose web, indexed PDFs, both (hybrid), or web only on PDF misses "
+             "(adaptive). Defaults to web, or hybrid with --pdf or --use-pdfs.",
+    )
     inspection = parser.add_mutually_exclusive_group()
     inspection.add_argument(
         "--db-status", action="store_true", help="Display ChromaDB statistics."
@@ -34,8 +42,8 @@ def main():
     args = parser.parse_args()
 
     if args.db_status or args.list_docs or args.inspect_chunks is not None:
-        if args.pdf or args.use_pdfs:
-            parser.error("Run database inspection separately from PDF research.")
+        if args.pdf or args.use_pdfs or args.mode:
+            parser.error("Run database inspection separately from research.")
 
         import json
         from src.rag.database_manager import get_database_stats, inspect_chunks, list_documents
@@ -48,6 +56,11 @@ def main():
             result = inspect_chunks(args.inspect_chunks or None)
         print(json.dumps(result, indent=4))
         return
+
+    pdf_requested = args.use_pdfs or bool(args.pdf)
+    mode = args.mode or ("hybrid" if pdf_requested else "web")
+    if mode == "web" and pdf_requested:
+        parser.error("--mode web cannot be combined with --pdf or --use-pdfs.")
 
     if args.pdf:
         from src.rag.ingestion import ingest_pdfs
@@ -65,7 +78,7 @@ def main():
         "findings": [],
         "sources": [],
         "final_report": "",
-        "use_pdfs": args.use_pdfs or bool(args.pdf),
+        "mode": mode,
     })
 
     print("\n========== RESEARCH PLAN ==========")
